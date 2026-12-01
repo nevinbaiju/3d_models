@@ -27,6 +27,9 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fuji_shutter as F  # noqa: E402  (only for whether the pip print needs supports)
+
 ROOT = Path(__file__).resolve().parent.parent   # project folder
 PIP = "--pip" in sys.argv
 _args = [a for a in sys.argv[1:] if a != "--pip"]
@@ -68,9 +71,8 @@ PIP_OVERRIDES = {
     "outer_wall_acceleration": ["1000"] * 3,
     "wall_loops": "4", "sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag",
     "brim_type": "no_brim",
-    # head flush with the collar as printed -> no supports. If the head is made
-    # taller than the print drop, set "1": the rest is set for that case.
-    "enable_support": "0", "support_type": "normal(auto)",
+    # on only when the plunger head sticks out past the collar as printed
+    "enable_support": "1" if F.PIP_NEEDS_SUPPORT else "0", "support_type": "normal(auto)",
     "support_on_build_plate_only": "1",      # never inside the pocket / gaps
     "support_threshold_angle": "30",         # leaves the 45 deg cones alone
     "support_top_z_distance": "0.16", "support_object_xy_distance": "0.8",  # clear of the chamfered plunger head

@@ -276,26 +276,31 @@ def fitcheck():
 # captive by shape and separated only by air gaps.
 #   - bottom lip (45 deg funnel) under the plunger flange: lower hard stop, so
 #     the plunger can't drop out and the cap is only a finger pad
-#   - one-piece plunger, no cap: head PIP_HEAD_ABOVE above the lever at rest,
-#     which equals the print drop, so as printed the head is flush with the
-#     collar top and everything starts on the bed (no supports). If the head is
-#     made taller, the collar + retainer need build-plate-only supports.
+#   - one-piece plunger, no cap: head PIP_HEAD_ABOVE above the lever at rest.
+#     If that is more than the print drop, the head sticks out past the collar
+#     when printed: the head goes on the bed and the collar + retainer need
+#     build-plate-only supports (fuji_slice.py turns them on), and the head's
+#     top edge stays square so the first support layer can't creep under it.
+#   - flat plunger flange ("neck"), PIP_FLANGE_T thick; tip PIP_TIP_LEN below it
 #   - second lever opposite the first, for the index finger
 PIP_GAPS = [0.30, 0.35]   # air gap between moving parts; print both, keep the freer one
 PIP_PRINT_GAP = 0.4       # plunger flange -> bottom-lip funnel, as printed
 PIP_FUNNEL_HOLE_R = 2.4   # flange r 3.0 stops on the funnel at r 3.0
 PIP_TABS = [0.0, 180.0]   # lever directions at OFF (0 = original lever)
-PIP_HEAD_ABOVE = 1.7      # plunger top above the lever top at rest; 6.7 moved 5 mm into the tip (2026-11-30)
-PIP_TIP_EXTRA = 5.0       # test print: tip didn't reach the switch, so it reaches 5 mm deeper than the measured depths
+PIP_HEAD_ABOVE = 6.7      # plunger top above the lever top at rest (1.7, then +5 mm again on 2026-11-30)
+PIP_FLANGE_T = 1.0        # flat flange, user's spec (the glued version keeps FLANGE_T 0.8)
+PIP_TIP_LEN = 7.0         # tip below the flange, user's spec from test prints (tip end to flange underside)
 PIP_WINDOW_FLOOR = -0.8   # retainer base under the lever windows; bridges over the levers when printed
 
 pz_stop = z_plug_bot + (FLANGE_D / 2 - PIP_FUNNEL_HOLE_R)   # flange bottom at full press
 pz_flange_bot = pz_stop + TRAVEL                            # at rest
-pz_flange_top = pz_flange_bot + FLANGE_T
+pz_flange_top = pz_flange_bot + PIP_FLANGE_T
 PIP_COLLAR_TOP = pz_flange_top + LIP_T
 PIP_PRINT_DROP = TRAVEL - PIP_PRINT_GAP                     # rest -> as-printed
 pz_stem_top = PIP_COLLAR_TOP + PIP_HEAD_ABOVE              # at rest
 PIP_BED_Z = pz_stem_top - PIP_PRINT_DROP                    # plunger top as printed = bed
+PIP_NEEDS_SUPPORT = PIP_BED_Z > PIP_COLLAR_TOP + 1e-6        # head proud of the collar as printed
+pz_tip_bot = pz_flange_bot - PIP_TIP_LEN                    # at rest
 PIP_PIN_LEN = PIP_COLLAR_TOP - z_plug_bot + FLOOR_CLEAR + PIN_INTO_HOLE
 
 
@@ -329,8 +334,10 @@ def pip_plunger(drop=0.0):
     """At rest when drop=0; drop=PIP_PRINT_DROP gives the as-printed position."""
     p = cyl(FLANGE_D, pz_flange_bot, pz_flange_top)
     p = p.union(cyl(STEM_D, pz_flange_top, pz_stem_top))
-    p = p.union(cyl(TIP_D, z_tip_rest - PIP_TIP_EXTRA, pz_flange_bot))
-    p = p.faces("<Z").chamfer(0.2).faces(">Z").chamfer(0.2)
+    p = p.union(cyl(TIP_D, pz_tip_bot, pz_flange_bot))
+    p = p.faces("<Z").chamfer(0.2)
+    if not PIP_NEEDS_SUPPORT:
+        p = p.faces(">Z").chamfer(0.2)
     return p.translate((0, 0, -drop))
 
 
