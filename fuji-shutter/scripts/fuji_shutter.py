@@ -14,7 +14,8 @@ Printed parts plus 3 steel pins (~0.8 mm wire):
 z = 0 is the top of the grey ring. Angles are degrees CCW seen from above,
 0 = tab direction. All dimensions in mm.
 Usage: python -B fuji_shutter.py [out_dir] [--pip | --fitcheck | --bypass | --printed-pins | --jig]
-  --pip   the current print-in-place units (pip_unit_G0.30/0.35.stl)
+  --pip   the current print-in-place units (pip_unit_G0.30/0.35.stl), plus each
+          part on its own in pip_parts/
   out_dir defaults to the project folder (one level up from scripts/).
 """
 import math
@@ -281,7 +282,10 @@ def fitcheck():
 #     when printed: the head goes on the bed and the collar + retainer need
 #     build-plate-only supports (fuji_slice.py turns them on), and the head's
 #     top edge stays square so the first support layer can't creep under it.
-#   - flat plunger flange ("neck"), PIP_FLANGE_T thick; tip PIP_TIP_LEN below it
+#   - flat plunger flange ("neck"), PIP_FLANGE_T thick
+#   - overall plunger length fixed at PIP_TOTAL_LEN (tip end where the test
+#     prints put it). The thick stem carries on below the flange as far as it
+#     can go without reaching the floor at full press; only the rest is thin tip.
 #   - second lever opposite the first, for the index finger
 PIP_GAPS = [0.30, 0.35]   # air gap between moving parts; print both, keep the freer one
 PIP_PRINT_GAP = 0.4       # plunger flange -> bottom-lip funnel, as printed
@@ -289,18 +293,25 @@ PIP_FUNNEL_HOLE_R = 2.4   # flange r 3.0 stops on the funnel at r 3.0
 PIP_TABS = [0.0, 180.0]   # lever directions at OFF (0 = original lever)
 PIP_HEAD_ABOVE = 6.7      # plunger top above the lever top at rest (1.7, then +5 mm again on 2026-11-30)
 PIP_FLANGE_T = 1.0        # flat flange, user's spec (the glued version keeps FLANGE_T 0.8)
-PIP_TIP_LEN = 7.0         # tip below the flange, user's spec from test prints (tip end to flange underside)
+PIP_TOTAL_LEN = 15.5      # head top to tip end (7.0 tip below the flange in the tested print)
+PIP_LIP_T = 0.6           # top lip over the flange (LIP_T 0.8 before): +0.2 travel, collar top unchanged
+PIP_THICK_CLEAR = 0.2     # thick stem bottom above the floor at full press
+PIP_TIP_FILLET = 0.3      # rounds the inside corner where the thin tip meets the thick stem
 PIP_WINDOW_FLOOR = -0.8   # retainer base under the lever windows; bridges over the levers when printed
 
 pz_stop = z_plug_bot + (FLANGE_D / 2 - PIP_FUNNEL_HOLE_R)   # flange bottom at full press
-pz_flange_bot = pz_stop + TRAVEL                            # at rest
-pz_flange_top = pz_flange_bot + PIP_FLANGE_T
-PIP_COLLAR_TOP = pz_flange_top + LIP_T
-PIP_PRINT_DROP = TRAVEL - PIP_PRINT_GAP                     # rest -> as-printed
+PIP_COLLAR_TOP = pz_stop + TRAVEL + PIP_FLANGE_T + LIP_T    # 3.0, as printed and tested
+pz_flange_top = PIP_COLLAR_TOP - PIP_LIP_T                  # at rest, against the top lip
+pz_flange_bot = pz_flange_top - PIP_FLANGE_T
+PIP_TRAVEL = pz_flange_bot - pz_stop                        # rest -> flange on the funnel
+PIP_PRINT_DROP = PIP_TRAVEL - PIP_PRINT_GAP                 # rest -> as-printed
 pz_stem_top = PIP_COLLAR_TOP + PIP_HEAD_ABOVE              # at rest
 PIP_BED_Z = pz_stem_top - PIP_PRINT_DROP                    # plunger top as printed = bed
 PIP_NEEDS_SUPPORT = PIP_BED_Z > PIP_COLLAR_TOP + 1e-6        # head proud of the collar as printed
-pz_tip_bot = pz_flange_bot - PIP_TIP_LEN                    # at rest
+pz_tip_bot = pz_stem_top - PIP_TOTAL_LEN                    # at rest
+pz_thick_bot = z_floor + PIP_THICK_CLEAR + PIP_TRAVEL       # at rest
+PIP_TIP_LEN = pz_thick_bot - pz_tip_bot                     # thin part only
+assert pz_thick_bot < pz_flange_bot and STEM_D / 2 + max(PIP_GAPS) <= PIP_FUNNEL_HOLE_R
 PIP_PIN_LEN = PIP_COLLAR_TOP - z_plug_bot + FLOOR_CLEAR + PIN_INTO_HOLE
 
 
@@ -334,8 +345,10 @@ def pip_plunger(drop=0.0):
     """At rest when drop=0; drop=PIP_PRINT_DROP gives the as-printed position."""
     p = cyl(FLANGE_D, pz_flange_bot, pz_flange_top)
     p = p.union(cyl(STEM_D, pz_flange_top, pz_stem_top))
-    p = p.union(cyl(TIP_D, pz_tip_bot, pz_flange_bot))
+    p = p.union(cyl(STEM_D, pz_thick_bot, pz_flange_bot + 0.01))
+    p = p.union(cyl(TIP_D, pz_tip_bot, pz_thick_bot + 0.01))
     p = p.faces("<Z").chamfer(0.2)
+    p = p.edges(cq.selectors.NearestToPointSelector((TIP_D / 2, 0, pz_thick_bot))).fillet(PIP_TIP_FILLET)
     if not PIP_NEEDS_SUPPORT:
         p = p.faces(">Z").chamfer(0.2)
     return p.translate((0, 0, -drop))
@@ -404,10 +417,20 @@ if __name__ == "__main__":
         parts = [("TEST_cap_bypass_reversed_collar", cap_bypass_test)]
     if "--pip" in sys.argv:
         print(f"PIP: collar top +{PIP_COLLAR_TOP:.2f} | plunger top +{pz_stem_top:.2f} above grey ring "
-              f"({PIP_HEAD_ABOVE:.1f} above the lever at rest, {PIP_HEAD_ABOVE - TRAVEL:.1f} pressed) | "
+              f"({PIP_HEAD_ABOVE:.1f} above the lever at rest, {PIP_HEAD_ABOVE - PIP_TRAVEL:.1f} pressed) | "
               f"pin wire {PIP_PIN_LEN:.1f}")
+        print(f"PIP plunger: travel {PIP_TRAVEL:.2f} | length {pz_stem_top - pz_tip_bot:.2f} | "
+              f"thick stem {pz_thick_bot - pz_flange_bot:+.2f} past the flange | thin tip {PIP_TIP_LEN:.2f} "
+              f"({pz_thick_bot - z_floor:.2f} of it above the floor at rest)")
         parts = [(f"pip_unit_G{g:.2f}", lambda g=g: flip_for_print(pip_unit(g), PIP_BED_Z))
                  for g in PIP_GAPS]
+        # the same parts one per file, in their print positions (load them together
+        # as one object to get the unit back; they only work printed together)
+        (out / "pip_parts").mkdir(exist_ok=True)
+        parts += [("pip_parts/plunger", lambda: flip_for_print(pip_plunger(PIP_PRINT_DROP), PIP_BED_Z))]
+        for g in PIP_GAPS:
+            parts += [(f"pip_parts/collar_G{g:.2f}", lambda g=g: flip_for_print(pip_collar(g), PIP_BED_Z)),
+                      (f"pip_parts/retainer_G{g:.2f}", lambda g=g: flip_for_print(pip_retainer(g), PIP_BED_Z))]
     for name, fn in parts:
         cq.exporters.export(fn(), str(out / f"{name}.stl"), tolerance=0.01, angularTolerance=0.1)
     print("wrote", out)

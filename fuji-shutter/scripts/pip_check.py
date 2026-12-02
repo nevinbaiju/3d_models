@@ -47,7 +47,7 @@ for g in F.PIP_GAPS:
     ret = mesh(F.pip_retainer(g), f"ret{g}")
     plu = mesh(F.pip_plunger(0), f"plu{g}")
     print(" watertight", col.is_watertight, ret.is_watertight, plu.is_watertight)
-    T = F.TRAVEL
+    T = F.PIP_TRAVEL
     for label, dz in [("rest", 0), ("raised 0.05 (expect hit)", 0.05), ("as printed", -F.PIP_PRINT_DROP),
                       ("full travel -0.05", -(T - 0.05)), ("full travel +0.1 (expect hit)", -(T + 0.1))]:
         print(f"  plunger {label}: overlap {inter(col, tz(plu, dz))}")

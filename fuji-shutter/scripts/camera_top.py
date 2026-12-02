@@ -41,7 +41,7 @@ TICK = (10.5, 13.0, 0.8, 0.4)   # r from, r to, width, depth of the OFF / ON mar
 
 z_plate = -F.RING_ABOVE_PLATE
 z_floor = F.z_floor
-z_tip_full = F.pz_tip_bot - F.TRAVEL     # deepest the plunger tip goes
+z_tip_full = F.pz_tip_bot - F.PIP_TRAVEL     # deepest the plunger tip goes
 z_bore_bot = z_tip_full - MOCK_BORE_MARGIN
 z_bottom = z_bore_bot - MOCK_FLOOR_UNDER
 
@@ -98,7 +98,7 @@ def fit_check(mock):
             "collar": overlap(mock, col),
             "retainer": overlap(mock, ret),
             "plunger rest": overlap(mock, F.pip_plunger(0)),
-            "plunger full press": overlap(mock, F.pip_plunger(F.TRAVEL)),
+            "plunger full press": overlap(mock, F.pip_plunger(F.PIP_TRAVEL)),
             "pins": overlap(mock, pins()),
         }
         for a in (F.ON_FROM_OFF, F.ON_FROM_OFF / 2):

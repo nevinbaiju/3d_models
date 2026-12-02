@@ -136,6 +136,6 @@ lab(pxA, (0, 0, F.pz_flange_bot + 0.4), f"Plunger flange (neck):\nflat, {F.PIP_F
 lab(pxA, (-2.7, 0, F.z_plug_bot + 0.45), "Funnel lip: lower stop,\nplunger can't fall out", "R", 640)
 lab(pxA, (7.9, 0, -1.4), "Retainer (glued to\nthe top plate)", "L", 680)
 lab(pxA, (4.0, 0, -3.0), "Camera top plate", "L", 800)
-lab(pxA, (0, 0, F.pz_tip_bot + 1.5), f"Tip: {F.PIP_TIP_LEN:.0f} mm below\nthe flange", "R", 860)
+lab(pxA, (0, 0, F.pz_tip_bot + 1.5), f"Thin tip: {F.PIP_TIP_LEN:.1f} mm\nthick stem goes\n{F.pz_flange_bot - F.pz_thick_bot:.1f} mm past the flange", "R", 860)
 fig.savefig(FINAL, dpi=100, facecolor="white", bbox_inches="tight")
 print("saved", FINAL)

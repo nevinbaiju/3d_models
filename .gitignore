@@ -1,3 +1,19 @@
+# Only parametric source goes in this repo: the Python that generates models.
+# Meshes (STL, 3MF, STEP, OBJ, GLB), drawings, downloads, photos and slicer
+# profiles stay in the Syncthing folder and are never committed.
+/**
+!*/
+!.gitignore
+!*.py
+!*.scad
+
+# Syncthing's own folders (old versions of every file live in .stversions).
+.stfolder/
+.stversions/
+
+# Holds the guest Wi-Fi password, and this repo is public.
+archives/wifi-qr/make_wifi_qr.py
+
 # Python
 __pycache__/
 *.pyc
